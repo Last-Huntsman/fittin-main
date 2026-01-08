@@ -3,7 +3,7 @@
 """
 
 from django.contrib import admin
-from .models import Order, OrderItem, RecommendationLog
+from .models import Order, OrderItem
 
 
 class OrderItemInline(admin.TabularInline):
@@ -33,14 +33,3 @@ class OrderItemAdmin(admin.ModelAdmin):
     list_filter = ('created_at',)
     search_fields = ('order__order_number', 'product__name')
     readonly_fields = ('subtotal', 'created_at')
-
-
-@admin.register(RecommendationLog)
-class RecommendationLogAdmin(admin.ModelAdmin):
-    """Админ-панель для логов рекомендаций."""
-    
-    list_display = ('user', 'product', 'recommended_product', 'strategy', 'was_clicked', 'was_purchased', 'created_at')
-    list_filter = ('strategy', 'was_clicked', 'was_purchased', 'created_at')
-    search_fields = ('user__email', 'product__name', 'recommended_product__name')
-    readonly_fields = ('created_at',)
-

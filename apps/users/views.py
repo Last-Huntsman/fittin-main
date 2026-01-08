@@ -20,16 +20,7 @@ class AuthViewSet(viewsets.ViewSet):
     """
     ViewSet для аутентификации.
     
-    Пример использования:
-    @RestController
-    @RequestMapping("/api/v1/auth")
-    public class AuthController {
-        @PostMapping("/register")
-        public TokenResponse register(@RequestBody UserRegisterDto dto) { ... }
-        
-        @PostMapping("/login")
-        public TokenResponse login(@RequestBody LoginDto dto) { ... }
-    }
+    Обрабатывает регистрацию, вход, OAuth (VK, Yandex) и получение информации о пользователе.
     """
     
     permission_classes = [AllowAny]  # Доступно всем для регистрации/входа
@@ -37,7 +28,7 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['post'], url_path='register')
     def register(self, request):
         """
-        POST /api/v1/auth/register
+        POST /api/auth/register
         
         Регистрация нового пользователя.
         Жизненный цикл:
@@ -80,7 +71,7 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['post'], url_path='login')
     def login(self, request):
         """
-        POST /api/v1/auth/login
+        POST /api/auth/login
         
         Вход пользователя по email и паролю.
         Возвращает JWT токены.
@@ -122,7 +113,7 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='me', permission_classes=[IsAuthenticated])
     def me(self, request):
         """
-        GET /api/v1/auth/me
+        GET /api/auth/me
         
         Возвращает информацию о текущем пользователе.
         """
@@ -132,7 +123,7 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='vk')
     def vk_login(self, request):
         """
-        GET /api/v1/auth/vk
+        GET /api/auth/vk/
         
         Возвращает URL для авторизации через VK OAuth.
         """
@@ -145,10 +136,10 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='vk/callback')
     def vk_callback(self, request):
         """
-        GET /api/v1/auth/vk/callback
+        GET /api/auth/vk/callback/?code=...
         
         Callback для VK OAuth.
-        Создает или находит пользователя и возвращает токены.
+        Принимает code, обменивает на токен, создает/находит пользователя и возвращает JWT.
         """
         code = request.query_params.get('code')
         if not code:
@@ -181,19 +172,18 @@ class AuthViewSet(viewsets.ViewSet):
         from rest_framework_simplejwt.tokens import RefreshToken
         refresh = RefreshToken.for_user(user)
         
-        # Редирект на фронтенд с токенами
-        from django.shortcuts import redirect
-        redirect_url = (
-            f"http://localhost:3001/auth/callback?"
-            f"access_token={refresh.access_token}&"
-            f"refresh_token={refresh}"
-        )
-        return redirect(redirect_url)
+        # Возвращаем JSON с токенами (без редиректа)
+        return Response({
+            'access_token': str(refresh.access_token),
+            'refresh_token': str(refresh),
+            'token_type': 'bearer',
+            'user': UserResponseSerializer(user).data
+        })
     
     @action(detail=False, methods=['get'], url_path='yandex')
     def yandex_login(self, request):
         """
-        GET /api/v1/auth/yandex
+        GET /api/auth/yandex/
         
         Возвращает URL для авторизации через Yandex OAuth.
         """
@@ -206,9 +196,11 @@ class AuthViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'], url_path='yandex/callback')
     def yandex_callback(self, request):
         """
-        GET /api/v1/auth/yandex/callback
+        GET /api/auth/yandex/callback/?code=...
         
         Callback для Yandex OAuth.
+        Принимает code, обменивает на токен, создает/находит пользователя и возвращает JWT.
+        Безопасно обрабатывает отсутствующие email, first_name, username.
         """
         code = request.query_params.get('code')
         if not code:
@@ -228,40 +220,61 @@ class AuthViewSet(viewsets.ViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        if not user_info or not user_info.get('email'):
+        # Проверяем только наличие user_info, email может отсутствовать
+        if not user_info:
             return Response(
                 {'detail': 'Не удалось получить информацию о пользователе из Yandex'},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Получаем или создаем пользователя
-        user = self._get_or_create_oauth_user('yandex', user_info)
+        # Получаем или создаем пользователя (безопасно обрабатывает отсутствующие поля)
+        try:
+            user = self._get_or_create_oauth_user('yandex', user_info)
+        except Exception as e:
+            return Response(
+                {'detail': f'Ошибка при создании пользователя: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
         
         # Генерация токенов
-        from rest_framework_simplejwt.tokens import RefreshToken
-        refresh = RefreshToken.for_user(user)
+        try:
+            from rest_framework_simplejwt.tokens import RefreshToken
+            refresh = RefreshToken.for_user(user)
+        except Exception as e:
+            return Response(
+                {'detail': f'Ошибка при генерации токенов: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
         
-        # Редирект на фронтенд с токенами
-        from django.shortcuts import redirect
-        redirect_url = (
-            f"http://localhost:3001/auth/callback?"
-            f"access_token={refresh.access_token}&"
-            f"refresh_token={refresh}"
-        )
-        return redirect(redirect_url)
+        # Возвращаем JSON с токенами (без редиректа)
+        return Response({
+            'access_token': str(refresh.access_token),
+            'refresh_token': str(refresh),
+            'token_type': 'bearer',
+            'user': UserResponseSerializer(user).data
+        })
     
     def _get_or_create_oauth_user(self, provider, user_info):
         """
         Получает или создает пользователя через OAuth.
         
+        Безопасно обрабатывает отсутствующие поля:
+        - Если email отсутствует, создает временный вида "{provider}_{id}@{provider}.temp"
+        - Если username/first_name отсутствуют, использует временный username вида "{provider}_{id}"
+        
         Args:
             provider: Провайдер OAuth ('vk', 'yandex')
-            user_info: Информация о пользователе от провайдера
+            user_info: Информация о пользователе от провайдера (может содержать None значения)
         
         Returns:
             User: Пользователь
         """
-        oauth_id = str(user_info.get('id'))
+        # Безопасно получаем oauth_id
+        oauth_id_raw = user_info.get('id')
+        if oauth_id_raw is None:
+            raise ValueError(f"OAuth ID отсутствует в ответе от {provider}")
+        
+        oauth_id = str(oauth_id_raw)
         
         # Ищем пользователя по OAuth данным
         user = User.objects.filter(oauth_provider=provider, oauth_id=oauth_id).first()
@@ -269,15 +282,17 @@ class AuthViewSet(viewsets.ViewSet):
         if user:
             return user
         
-        # Получаем email
+        # Безопасно получаем email
         email = user_info.get('email')
-        if not email:
+        if not email or email.strip() == '':
             if provider == 'vk':
                 phone = user_info.get('phone')
-                if phone:
-                    email = f"{phone}@vk.temp"
+                if phone and phone.strip():
+                    email = f"{phone.strip()}@vk.temp"
                 else:
                     email = f"vk_{oauth_id}@vk.temp"
+            elif provider == 'yandex':
+                email = f"yandex_{oauth_id}@yandex.temp"
             else:
                 email = f"{provider}_{oauth_id}@{provider}.temp"
         
@@ -285,18 +300,52 @@ class AuthViewSet(viewsets.ViewSet):
         user = User.objects.filter(email=email).first()
         
         if user:
-            # Обновляем OAuth данные
+            # Обновляем OAuth данные существующего пользователя
             user.oauth_provider = provider
             user.oauth_id = oauth_id
             user.save(update_fields=['oauth_provider', 'oauth_id'])
             return user
         
+        # Безопасно получаем username
+        username = user_info.get('username') or user_info.get('login')
+        if not username or username.strip() == '':
+            if provider == 'yandex':
+                # Для Yandex используем first_name или создаем временный username
+                first_name = user_info.get('first_name')
+                if first_name and first_name.strip():
+                    username = first_name.strip().lower().replace(' ', '_')
+                else:
+                    username = f"yandex_{oauth_id}"
+            else:
+                # Для VK используем first_name или email
+                first_name = user_info.get('first_name')
+                if first_name and first_name.strip():
+                    username = first_name.strip().lower().replace(' ', '_')
+                else:
+                    username = email.split('@')[0]
+        
+        # Очищаем username от недопустимых символов
+        username = username.strip().lower().replace(' ', '_')[:150]
+        
+        # Безопасно получаем first_name и last_name
+        first_name = user_info.get('first_name')
+        if first_name:
+            first_name = first_name.strip()[:150] if first_name.strip() else None
+        else:
+            first_name = None
+        
+        last_name = user_info.get('last_name')
+        if last_name:
+            last_name = last_name.strip()[:150] if last_name.strip() else None
+        else:
+            last_name = None
+        
         # Создаем нового пользователя
         user = User.objects.create_user(
             email=email,
-            username=user_info.get('username') or email.split('@')[0],
-            first_name=user_info.get('first_name'),
-            last_name=user_info.get('last_name'),
+            username=username,
+            first_name=first_name,
+            last_name=last_name,
             oauth_provider=provider,
             oauth_id=oauth_id
         )

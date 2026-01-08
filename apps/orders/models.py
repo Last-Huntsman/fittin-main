@@ -4,7 +4,6 @@
 Этот файл содержит модели:
 - Order: Заказ пользователя
 - OrderItem: Товар в заказе
-- RecommendationLog: Лог рекомендаций для аналитики
 
 Связи (Relationships):
 - User -> Order (OneToMany): У пользователя может быть много заказов
@@ -251,35 +250,4 @@ class OrderItem(models.Model):
         """Вычисляет стоимость товара (цена * количество)."""
         return self.price_at_purchase * self.quantity
 
-
-class RecommendationLog(models.Model):
-    """
-    Модель лога рекомендаций для аналитики эффективности рекомендаций.
-    
-    Используется для отслеживания:
-    - Какие рекомендации были показаны пользователю
-    - Были ли рекомендации кликнуты
-    - Привели ли рекомендации к покупке
-    """
-    
-    user = models.ForeignKey('users.User', on_delete=models.CASCADE, related_name='recommendation_logs', verbose_name='Пользователь')
-    product = models.ForeignKey('products.Product', on_delete=models.CASCADE, related_name='recommendation_logs', verbose_name='Исходный товар')
-    recommended_product = models.ForeignKey('products.Product', on_delete=models.CASCADE, related_name='recommended_logs', verbose_name='Рекомендованный товар')
-    strategy = models.CharField(max_length=50, verbose_name='Стратегия')
-    score = models.FloatField(null=True, blank=True, verbose_name='Оценка')
-    was_clicked = models.BooleanField(default=False, verbose_name='Был клик')
-    was_purchased = models.BooleanField(default=False, verbose_name='Была покупка')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')
-    
-    class Meta:
-        db_table = 'recommendation_logs'
-        verbose_name = 'Лог рекомендации'
-        verbose_name_plural = 'Логи рекомендаций'
-        indexes = [
-            models.Index(fields=['user'], name='idx_rec_logs_user'),
-            models.Index(fields=['product'], name='idx_rec_logs_product'),
-        ]
-    
-    def __str__(self):
-        return f"Recommendation: {self.product.name} -> {self.recommended_product.name} for {self.user.email}"
 

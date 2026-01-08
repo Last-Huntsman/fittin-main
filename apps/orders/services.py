@@ -30,7 +30,7 @@ from django.core.exceptions import ValidationError
 from decimal import Decimal
 import uuid
 from datetime import datetime
-from .models import Order, OrderItem, OrderStatus, PaymentStatus
+from .models import Order, OrderItem, OrderStatus
 from apps.cart.models import Cart, CartItem
 from apps.products.models import Product
 

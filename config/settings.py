@@ -7,10 +7,9 @@ Django settings для интернет-магазина "Меха и шубы".
 1. База данных (PostgreSQL)
 2. Безопасность (SECRET_KEY, CORS, JWT)
 3. Приложения (INSTALLED_APPS)
-4. Кеширование (Redis)
-5. Celery для фоновых задач
-6. Медиа файлы и статика
-7. Интеграции (LLM, Payment, SMTP, OAuth) - настройки внешних сервисов
+4. Celery для фоновых задач
+5. Медиа файлы и статика
+6. Интеграции (LLM, SMTP, OAuth) - настройки внешних сервисов
 
 Все настройки можно переопределить через переменные окружения (.env файл).
 """
@@ -22,7 +21,7 @@ from datetime import timedelta
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-
+#TODO Разобраться с ключами
 # SECURITY WARNING: keep the secret key used in production secret!
 # В production используйте переменную окружения SECRET_KEY
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-key-change-in-production')
@@ -44,13 +43,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',        # Управление сессиями
     'django.contrib.messages',        # Система сообщений
     'django.contrib.staticfiles',     # Управление статическими файлами
-    
+
     # Third-party apps
     'rest_framework',                 # Django REST Framework для API
     'rest_framework_simplejwt',       # JWT токены для аутентификации
     'corsheaders',                    # CORS middleware для фронтенда
     'drf_spectacular',                # Swagger/OpenAPI документация
-    
+
     # Local apps (наши приложения)
     'apps.users',                     # Приложение пользователей
     'apps.products',                  # Приложение товаров и категорий
@@ -98,9 +97,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB', 'fur_shop_db'),
-        'USER': os.environ.get('POSTGRES_USER', 'fur_shop'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'fur_shop_pass'),
+        'NAME': os.environ.get('POSTGRES_DB', 'shop'),
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '1234'),
         'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
@@ -203,27 +202,10 @@ SIMPLE_JWT = {
 
 CORS_ALLOWED_ORIGINS = os.environ.get(
     'CORS_ALLOWED_ORIGINS',
-    'http://localhost:3000,http://localhost:8000'
+    'http://localhost:3000,http://localhost:3001,https://localhost:8443'
 ).split(',')
 
 CORS_ALLOW_CREDENTIALS = True
-
-
-# Redis Cache Configuration
-# Настройки кеширования через Redis.
-# Настройки кеширования через Redis
-
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        'LOCATION': os.environ.get('REDIS_URL', 'redis://localhost:6379/0'),
-        'OPTIONS': {
-            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-        },
-        'KEY_PREFIX': 'fur_shop',
-        'TIMEOUT': 3600,  # 1 час по умолчанию
-    }
-}
 
 
 # Celery Configuration
@@ -256,26 +238,23 @@ DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM', 'noreply@furshop.ru')
 # Integration Settings
 # Настройки внешних интеграций
 
-# GigaChat (LLM)
-GIGACHAT_AUTHORIZATION_KEY = os.environ.get('GIGACHAT_AUTHORIZATION_KEY', '')
-GIGACHAT_MODEL = os.environ.get('GIGACHAT_MODEL', 'GigaChat-Lite')
-
-# YooKassa (Payment)
-YOOKASSA_SHOP_ID = os.environ.get('YOOKASSA_SHOP_ID', '')
-YOOKASSA_SECRET_KEY = os.environ.get('YOOKASSA_SECRET_KEY', '')
-
-# DaData (Address suggestions)
-DADATA_API_KEY = os.environ.get('DADATA_API_KEY', '')
-DADATA_SECRET_KEY = os.environ.get('DADATA_SECRET_KEY', '')
+# YandexGPT (LLM)
+# Для работы с YandexGPT нужен либо IAM токен, либо API ключ
+# IAM токен можно получить через: yc iam create-token
+# API ключ создается в консоли Yandex Cloud
+YANDEX_GPT_FOLDER_ID = os.environ.get('YANDEX_GPT_FOLDER_ID', '')
+YANDEX_GPT_IAM_TOKEN = os.environ.get('YANDEX_GPT_IAM_TOKEN', '')
+YANDEX_GPT_API_KEY = os.environ.get('YANDEX_GPT_API_KEY', '')
+YANDEX_GPT_MODEL = os.environ.get('YANDEX_GPT_MODEL', 'yandexgpt/latest')
 
 # OAuth
 VK_CLIENT_ID = os.environ.get('VK_CLIENT_ID', '')
 VK_CLIENT_SECRET = os.environ.get('VK_CLIENT_SECRET', '')
-VK_REDIRECT_URI = os.environ.get('VK_REDIRECT_URI', 'http://localhost:8000/api/v1/auth/vk/callback')
+VK_REDIRECT_URI = os.environ.get('VK_REDIRECT_URI', 'https://localhost:8443/api/auth/vk/callback/')
 
-YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID', '')
-YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET', '')
-YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'http://localhost:8000/api/v1/auth/yandex/callback')
+YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID', '0dc2ee05a1e04117aecc188930dccbb0')
+YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET', 'f0786d7b0c5b4d1f905b8e47e457b414')
+YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'https://localhost:8443/api/auth/yandex/callback/')
 
 
 # Swagger/OpenAPI Settings
@@ -283,9 +262,17 @@ YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'http://localhost:80
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Fur Shop API',
-    'DESCRIPTION': 'E-commerce API for fur and coat shop with AI recommendations',
+    'DESCRIPTION': 'E-commerce API for fur and coat shop with AI assistant',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'SCHEMA_PATH_PREFIX': '/api',
 }
 
+# Настройки для работы за reverse proxy (Caddy)
+# Caddy завершает TLS и передает информацию через заголовки
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Безопасность куки для HTTPS
+CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = True

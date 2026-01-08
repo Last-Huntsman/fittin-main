@@ -59,9 +59,6 @@ class User(AbstractUser):
       У пользователя может быть много просмотров товаров (для аналитики).
       Доступ: user.product_views.all() в Django ORM.
       
-    - User -> RecommendationLog (OneToMany через related_name='recommendation_logs'):
-      У пользователя может быть много логов рекомендаций (для аналитики).
-      Доступ: user.recommendation_logs.all() в Django ORM.
     
     Базовые поля из AbstractUser:
     - username: Имя пользователя (опционально, можно использовать email)

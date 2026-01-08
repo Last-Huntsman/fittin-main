@@ -181,31 +181,4 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = ProductDetailSerializer(product)
         return Response(serializer.data)
     
-    @action(detail=True, methods=['get'], url_path='recommendations')
-    def recommendations(self, request, pk=None):
-        """
-        GET /api/products/{id}/recommendations/
-        
-        Возвращает рекомендации для товара.
-        Использует различные стратегии: content-based, collaborative, LLM, hybrid.
-        """
-        # Импортируем здесь, чтобы избежать циклических зависимостей
-        from apps.integrations.services import RecommendationService
-        
-        limit = int(request.query_params.get('limit', 5))
-        strategy = request.query_params.get('strategy', 'hybrid')
-        
-        recommendation_service = RecommendationService()
-        recommendations = recommendation_service.get_recommendations(
-            product_id=pk,
-            user_id=request.user.id if request.user.is_authenticated else None,
-            limit=limit,
-            strategy=strategy
-        )
-        
-        serializer = ProductListSerializer(recommendations, many=True)
-        return Response({
-            'products': serializer.data,
-            'strategy': strategy
-        })
 

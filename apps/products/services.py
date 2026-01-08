@@ -7,13 +7,13 @@
 Архитектура:
 - Models: Структура данных и связи между таблицами
 - Serializers: Валидация и преобразование данных
-- Services: Бизнес-логика (фильтрация, поиск, кеширование)
+- Services: Бизнес-логика (фильтрация, поиск)
 - Views: Обработка HTTP запросов
 
 Принцип разделения ответственности (Single Responsibility Principle):
 - Models: Определяют структуру данных и связи между таблицами
 - Serializers: Валидируют входные данные и преобразуют модели в JSON
-- Services: Содержат бизнес-логику (фильтрация, поиск, кеширование)
+- Services: Содержат бизнес-логику (фильтрация, поиск)
 - Views: Обрабатывают HTTP запросы и вызывают сервисы
 
 Преимущества такой архитектуры:
@@ -24,7 +24,6 @@
 """
 
 from django.db.models import Q
-from django.core.cache import cache
 from django.conf import settings
 from .models import Category, Product, ProductView
 
@@ -36,22 +35,11 @@ class CategoryService:
     def get_all_categories():
         """
         Получает все категории с построением дерева.
-        
-        Использует кеширование для оптимизации производительности.
         """
-        cache_key = 'categories:all'
-        cached_categories = cache.get(cache_key)
-        
-        if cached_categories is not None:
-            return cached_categories
-        
         categories = Category.objects.select_related('parent').prefetch_related('children').all()
         
         # Построение дерева категорий
         category_tree = CategoryService._build_category_tree(categories)
-        
-        # Кеширование на 1 час
-        cache.set(cache_key, category_tree, timeout=settings.CACHES['default']['TIMEOUT'])
         
         return category_tree
     
@@ -88,27 +76,12 @@ class ProductService:
     def get_product_by_id(product_id):
         """
         Получает товар по ID с полной информацией.
-        
-        Использует кеширование для оптимизации.
         """
-        cache_key = f'product:{product_id}'
-        cached_product = cache.get(cache_key)
-        
-        if cached_product is not None:
-            return cached_product
-        
         try:
             product = Product.objects.select_related('category').prefetch_related(
                 'characteristics',
                 'images'
             ).get(id=product_id, is_active=True)
-            
-            # Сериализация для кеша
-            from .serializers import ProductDetailSerializer
-            product_data = ProductDetailSerializer(product).data
-            
-            # Кеширование на 1 час
-            cache.set(cache_key, product_data, timeout=settings.CACHES['default']['TIMEOUT'])
             
             return product
         except Product.DoesNotExist:
@@ -165,9 +138,7 @@ class ProductService:
     @staticmethod
     def track_product_view(product_id, user=None, session_id=None):
         """
-        Отслеживает просмотр товара для аналитики и рекомендаций.
-        
-        Используется для построения рекомендаций на основе поведения пользователей.
+        Отслеживает просмотр товара для аналитики.
         """
         try:
             product = Product.objects.get(id=product_id)

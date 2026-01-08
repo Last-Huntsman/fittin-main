@@ -32,14 +32,13 @@ urlpatterns = [
     
     # API endpoints
     # Включаем URL маршруты из приложений
-    # Структура соответствует требованиям задания
-    path('api/auth/', include('apps.users.urls')),  # Аутентификация (опционально, можно оставить v1)
-    path('api/categories/', include('apps.products.urls_categories')),  # GET /api/categories/
-    path('api/products/', include('apps.products.urls_products')),  # GET /api/products/, GET /api/products/<id>/
-    path('api/cart/', include('apps.cart.urls')),  # GET /api/cart/, POST /api/cart/items/, PUT/DELETE /api/cart/items/<id>/
-    path('api/orders/', include('apps.orders.urls')),  # POST /api/orders/
-    path('api/integrations/', include('apps.integrations.urls')),  # Интеграции (опционально)
-    
+    path('api/auth/', include('apps.users.urls')),
+    path('api/categories/', include('apps.products.urls_categories')),
+    path('api/products/', include('apps.products.urls_products')),
+    path('api/cart/', include('apps.cart.urls')),
+    path('api/orders/', include('apps.orders.urls')),
+    path('api/integrations/', include('apps.integrations.urls')),
+
     # Health check endpoint
     path('health/', lambda request: __import__('django.http').http.JsonResponse({'status': 'healthy'})),
     

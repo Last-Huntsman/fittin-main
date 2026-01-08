@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from .models import Order
 from .serializers import OrderCreateSerializer, OrderResponseSerializer
 from .services import OrderService
-from apps.integrations.services import PaymentService
+
 
 
 class OrderViewSet(viewsets.ViewSet):
