@@ -54,14 +54,13 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "Пароли не совпадают"})
         return attrs
-    
+
     def create(self, validated_data):
         """Создание пользователя с хешированием пароля."""
         validated_data.pop('password_confirm')
         password = validated_data.pop('password')
-        user = User.objects.create_user(**validated_data)
-        user.set_password(password)
-        user.save()
+        # Передаем пароль в create_user, он автоматически хешируется
+        user = User.objects.create_user(password=password, **validated_data)
         return user
 
 
