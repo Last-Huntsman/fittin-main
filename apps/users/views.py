@@ -15,111 +15,95 @@ from .models import User
 from .serializers import UserRegisterSerializer, UserResponseSerializer
 from apps.integrations.tasks import send_welcome_email_task
 
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.contrib.auth import authenticate
+from drf_spectacular.utils import extend_schema, OpenApiParameter
+from .models import User
+from .serializers import UserRegisterSerializer, UserResponseSerializer
+from apps.integrations.tasks import send_welcome_email_task
+
 
 class AuthViewSet(viewsets.ViewSet):
-    """
-    ViewSet для аутентификации.
-    
-    Обрабатывает регистрацию, вход, OAuth (VK, Yandex) и получение информации о пользователе.
-    """
-    
-    permission_classes = [AllowAny]  # Доступно всем для регистрации/входа
-    
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=UserRegisterSerializer,
+        responses={201: UserResponseSerializer},
+        tags=['Auth'],
+        description='Регистрация нового пользователя'
+    )
     @action(detail=False, methods=['post'], url_path='register')
     def register(self, request):
-        """
-        POST /api/auth/register
-        
-        Регистрация нового пользователя.
-        Жизненный цикл:
-        1. Валидация данных через serializer
-        2. Проверка уникальности email
-        3. Создание пользователя с хешированием пароля
-        4. Отправка welcome email через Celery
-        5. Генерация JWT токенов
-        6. Возврат токенов
-        """
         serializer = UserRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
-        # Проверка уникальности email
+
         if User.objects.filter(email=serializer.validated_data['email']).exists():
-            return Response(
-                {'detail': 'Email уже зарегистрирован'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Создание пользователя
+            return Response({'detail': 'Email уже зарегистрирован'}, status=status.HTTP_400_BAD_REQUEST)
+
         user = serializer.save()
-        
-        # Отправка welcome email через Celery
-        send_welcome_email_task.delay(
+
+        from apps.integrations.tasks import send_welcome_email_task
+
+        # Сразу вызываем задачу (синхронно)
+        send_welcome_email_task(
             to_email=user.email,
             username=user.username or user.first_name or user.email
         )
-        
-        # Генерация токенов
+
         from rest_framework_simplejwt.tokens import RefreshToken
         refresh = RefreshToken.for_user(user)
-        
+
         return Response({
             'access_token': str(refresh.access_token),
             'refresh_token': str(refresh),
             'token_type': 'bearer'
         }, status=status.HTTP_201_CREATED)
-    
+
+    @extend_schema(
+        request=None,
+        parameters=[
+            OpenApiParameter(name='email', type=str, description='Email пользователя', required=True),
+            OpenApiParameter(name='password', type=str, description='Пароль пользователя', required=True)
+        ],
+        responses={200: UserResponseSerializer},
+        tags=['Auth'],
+        description='Вход пользователя'
+    )
     @action(detail=False, methods=['post'], url_path='login')
     def login(self, request):
-        """
-        POST /api/auth/login
-        
-        Вход пользователя по email и паролю.
-        Возвращает JWT токены.
-        """
         email = request.data.get('email')
         password = request.data.get('password')
-        
         if not email or not password:
-            return Response(
-                {'detail': 'Email и пароль обязательны'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Аутентификация пользователя
+            return Response({'detail': 'Email и пароль обязательны'}, status=status.HTTP_400_BAD_REQUEST)
+
         user = authenticate(request, username=email, password=password)
-        
         if not user:
-            return Response(
-                {'detail': 'Неверный email или пароль'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        
+            return Response({'detail': 'Неверный email или пароль'}, status=status.HTTP_401_UNAUTHORIZED)
         if not user.is_active:
-            return Response(
-                {'detail': 'Пользователь неактивен'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
-        # Генерация токенов
+            return Response({'detail': 'Пользователь неактивен'}, status=status.HTTP_403_FORBIDDEN)
+
         from rest_framework_simplejwt.tokens import RefreshToken
         refresh = RefreshToken.for_user(user)
-        
+
         return Response({
             'access_token': str(refresh.access_token),
             'refresh_token': str(refresh),
             'token_type': 'bearer'
         })
-    
+
+    @extend_schema(
+        responses=UserResponseSerializer,
+        tags=['Auth'],
+        description='Информация о текущем пользователе'
+    )
     @action(detail=False, methods=['get'], url_path='me', permission_classes=[IsAuthenticated])
     def me(self, request):
-        """
-        GET /api/auth/me
-        
-        Возвращает информацию о текущем пользователе.
-        """
         serializer = UserResponseSerializer(request.user)
         return Response(serializer.data)
-    
+
     @action(detail=False, methods=['get'], url_path='vk')
     def vk_login(self, request):
         """
