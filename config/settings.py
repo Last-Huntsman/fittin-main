@@ -255,7 +255,7 @@ VK_REDIRECT_URI = os.environ.get('VK_REDIRECT_URI', 'https://localhost:8443/api/
 
 YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID', '0dc2ee05a1e04117aecc188930dccbb0')
 YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET', 'f0786d7b0c5b4d1f905b8e47e457b414')
-YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'https://localhost:8443/api/auth/yandex/callback/')
+YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'http://127.0.0.1:8000/api/auth/yandex/callback/')
 
 
 # Swagger/OpenAPI Settings
