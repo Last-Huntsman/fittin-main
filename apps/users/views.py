@@ -74,51 +74,6 @@ class AuthViewSet(viewsets.ViewSet):
     def me(self, request):
         serializer = UserResponseSerializer(request.user)
         return Response(serializer.data)
-
-    @extend_schema(
-        responses={200: OpenApiTypes.STR},
-        description="Возвращает URL для авторизации через VK OAuth"
-    )
-    @action(detail=False, methods=['get'], url_path='vk')
-    def vk_login(self, request):
-        from apps.integrations.services import OAuthService
-        oauth_service = OAuthService('vk')
-        authorization_url = oauth_service.get_authorization_url()
-        return Response({'authorization_url': authorization_url})
-
-    @extend_schema(
-        parameters=[OpenApiParameter(name='code', required=True, type=OpenApiTypes.STR)],
-        responses={200: OpenApiTypes.OBJECT},
-        description="Callback для VK OAuth"
-    )
-    @action(detail=False, methods=['get'], url_path='vk/callback')
-    def vk_callback(self, request):
-        code = request.query_params.get('code')
-        if not code:
-            return Response({'detail': 'Код авторизации не предоставлен'}, status=status.HTTP_400_BAD_REQUEST)
-
-        from apps.integrations.services import OAuthService
-        oauth_service = OAuthService('vk')
-
-        try:
-            user_info = oauth_service.authenticate(code)
-        except Exception as e:
-            return Response({'detail': f'Ошибка авторизации через VK: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if not user_info:
-            return Response({'detail': 'Не удалось получить информацию о пользователе из VK'}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = self._get_or_create_oauth_user('vk', user_info)
-        from rest_framework_simplejwt.tokens import RefreshToken
-        refresh = RefreshToken.for_user(user)
-
-        return Response({
-            'access_token': str(refresh.access_token),
-            'refresh_token': str(refresh),
-            'token_type': 'bearer',
-            'user': UserResponseSerializer(user).data
-        })
-
     @extend_schema(
         responses={200: OpenApiTypes.STR},
         description="Возвращает URL для авторизации через Yandex OAuth"
