@@ -239,19 +239,12 @@ DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM', 'noreply@furshop.ru')
 # Integration Settings
 # Настройки внешних интеграций
 
-# YandexGPT (LLM)
-# Для работы с YandexGPT нужен либо IAM токен, либо API ключ
-# IAM токен можно получить через: yc iam create-token
-# API ключ создается в консоли Yandex Cloud
-YANDEX_GPT_FOLDER_ID = os.environ.get('YANDEX_GPT_FOLDER_ID', '')
-YANDEX_GPT_IAM_TOKEN = os.environ.get('YANDEX_GPT_IAM_TOKEN', '')
-YANDEX_GPT_API_KEY = os.environ.get('YANDEX_GPT_API_KEY', '')
-YANDEX_GPT_MODEL = os.environ.get('YANDEX_GPT_MODEL', 'yandexgpt/latest')
-
-# OAuth
-VK_CLIENT_ID = os.environ.get('VK_CLIENT_ID', '')
-VK_CLIENT_SECRET = os.environ.get('VK_CLIENT_SECRET', '')
-VK_REDIRECT_URI = os.environ.get('VK_REDIRECT_URI', 'https://localhost:8443/api/auth/vk/callback/')
+# Integration Settings
+# Настройки внешних интеграций
+# GigaChat
+GIGACHAT_AUTHORIZATION_KEY = os.environ.get("GIGACHAT_AUTHORIZATION_KEY","MDE5YmE3ODMtMDE5Yi03MGEyLWI5MGItODM5MjQ3MWY4NjY5OjA1NTIyMDFhLWNhY2YtNDE1Mi1iYjcxLTZlNTMxNzBlNTY0ZQ==")
+GIGACHAT_MODEL = os.environ.get("GIGACHAT_MODEL", "GigaChat")
+GIGACHAT_SCOPE = os.environ.get("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
 
 YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID', '0dc2ee05a1e04117aecc188930dccbb0')
 YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET', 'f0786d7b0c5b4d1f905b8e47e457b414')

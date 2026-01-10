@@ -13,178 +13,150 @@ import time
 import uuid
 from urllib.parse import urlencode
 
+import time
+import uuid
+import httpx
+from typing import Optional, Dict
+from django.conf import settings
+
+
+GIGACHAT_AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
+GIGACHAT_CHAT_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
+
 
 class LLMService:
     """
-    Сервис для работы с YandexGPT (Yandex Cloud LLM API).
-
-    Этот сервис инкапсулирует логику работы с YandexGPT API для AI-функций интернет-магазина.
-
-    Используется для:
-    - Генерации продающих описаний товаров с помощью AI
-    - AI-ассистента для ответов на вопросы покупателей и помощи продавцам
-
-    Технические детали:
-    - Использует IAM токен или API ключ для аутентификации в Yandex Cloud API
-    - Обрабатывает ошибки и таймауты
-    - Возвращает fallback результаты при недоступности API
+    LLM сервис на базе GigaChat (Сбер).
+    Используется для генерации описаний товаров и AI-ассистента.
     """
 
-    YANDEX_GPT_API_URL = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
-
     def __init__(self):
-        self.folder_id = settings.YANDEX_GPT_FOLDER_ID
-        self.api_key = settings.YANDEX_GPT_API_KEY
-        self.iam_token = settings.YANDEX_GPT_IAM_TOKEN
-        self.model = settings.YANDEX_GPT_MODEL
-        self._http_client = httpx.Client(timeout=30.0)
+        self.auth_key = settings.GIGACHAT_AUTHORIZATION_KEY
+        self.model = settings.GIGACHAT_MODEL
+        self.scope = settings.GIGACHAT_SCOPE
 
-    def _get_authorization_header(self) -> Optional[str]:
-        """Получает заголовок авторизации для Yandex Cloud API."""
-        if self.iam_token:
-            return f"Bearer {self.iam_token}"
-        elif self.api_key:
-            return f"Api-Key {self.api_key}"
-        return None
+        self._access_token: Optional[str] = None
+        self._expires_at: float = 0.0
 
+        self._client = httpx.Client(verify=False, timeout=30.0)
+
+    # ==========================
+    # TOKEN
+    # ==========================
+    def _get_access_token(self) -> Optional[str]:
+        if self._access_token and time.time() < self._expires_at - 60:
+            return self._access_token
+
+        if not self.auth_key:
+            return None
+
+        headers = {
+            "Authorization": f"Basic {self.auth_key}",
+            "RqUID": str(uuid.uuid4()),
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+        }
+
+        response = self._client.post(
+            GIGACHAT_AUTH_URL,
+            headers=headers,
+            data={"scope": self.scope},
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+        self._access_token = data["access_token"]
+        self._expires_at = data["expires_at"] / 1000.0
+        return self._access_token
+
+    # ==========================
+    # CORE CHAT
+    # ==========================
+    def _chat(self, messages: list, temperature=0.7, max_tokens=500) -> Optional[str]:
+        token = self._get_access_token()
+        print("GIGACHAT TOKEN:", token)
+
+        if not token:
+            return None
+
+        response = self._client.post(
+            GIGACHAT_CHAT_URL,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": self.model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            },
+        )
+
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"].strip()
+
+    # ==========================
+    # BUSINESS METHODS
+    # ==========================
     def generate_product_description(
         self,
         product_name: str,
         characteristics: Dict[str, str],
-        category: str
+        category: str,
     ) -> Optional[str]:
-        """
-        Генерирует продающее описание товара с помощью YandexGPT.
 
-        Используется продавцами для создания привлекательных описаний товаров.
-        """
-        if not self.folder_id or not (self.api_key or self.iam_token):
-            return None
+        characteristics_str = "\n".join(
+            f"- {k}: {v}" for k, v in characteristics.items()
+        )
 
-        characteristics_str = "\n".join([f"- {k}: {v}" for k, v in characteristics.items()])
+        prompt = f"""
+Создай продающее описание товара для интернет-магазина меховых изделий.
 
-        prompt = f"""Создай привлекательное и продающее описание товара для интернет-магазина меховых изделий.
-
-Название товара: {product_name}
+Название: {product_name}
 Категория: {category}
 
 Характеристики:
 {characteristics_str}
 
-Требования к описанию:
-- Длина: 150-200 слов
-- Стиль: элегантный, премиальный
-- Подчеркни качество, стиль и уникальность
-- Используй эмоциональные триггеры
-- Без излишних технических деталей
+Требования:
+- 150–200 слов
+- Премиальный стиль
+- Эмоционально и убедительно
+"""
 
-Описание:"""
-
-        auth_header = self._get_authorization_header()
-        if not auth_header:
-            return None
-
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": auth_header,
-        }
-
-        payload = {
-            "modelUri": f"gpt://{self.folder_id}/{self.model}",
-            "completionOptions": {
-                "stream": False,
-                "temperature": 0.7,
-                "maxTokens": 500
-            },
-            "messages": [
-                {
-                    "role": "system",
-                    "text": "Ты профессиональный копирайтер для премиального fashion-бренда."
-                },
-                {
-                    "role": "user",
-                    "text": prompt
-                }
-            ]
-        }
-
-        try:
-            response = self._http_client.post(self.YANDEX_GPT_API_URL, headers=headers, json=payload)
-            response.raise_for_status()
-
-            response_data = response.json()
-            if response_data.get("result") and response_data["result"].get("alternatives"):
-                return response_data["result"]["alternatives"][0]["message"]["text"].strip()
-        except Exception as e:
-            print(f"YandexGPT description generation error: {e}")
-
-        return None
+        return self._chat(
+            messages=[
+                {"role": "system", "content": "Ты premium fashion-копирайтер."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.7,
+            max_tokens=300,
+        )
 
     def get_assistant_response(
         self,
         question: str,
-        context: Optional[str] = None
+        context: Optional[str] = None,
     ) -> Optional[str]:
-        """
-        Получает ответ от AI-ассистента на вопрос покупателя или продавца.
 
-        Используется для:
-        - Помощи продавцам в описании товаров
-        - Ответов на вопросы клиентов
-        - Консультаций по товарам
-        """
-        if not self.folder_id or not (self.api_key or self.iam_token):
-            return None
-
-        system_prompt = """Ты AI-ассистент для интернет-магазина премиальных меховых изделий.
-Твоя задача - помогать продавцам и покупателям с вопросами о товарах.
-Будь вежливым, профессиональным и информативным."""
+        system_prompt = """
+Ты AI-ассистент интернет-магазина премиальных меховых изделий.
+Отвечай профессионально, вежливо и понятно.
+"""
 
         if context:
-            system_prompt += f"\n\nКонтекст: {context}"
+            system_prompt += f"\nКонтекст: {context}"
 
-        user_prompt = question
-
-        auth_header = self._get_authorization_header()
-        if not auth_header:
-            return None
-
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": auth_header,
-        }
-
-        payload = {
-            "modelUri": f"gpt://{self.folder_id}/{self.model}",
-            "completionOptions": {
-                "stream": False,
-                "temperature": 0.6,
-                "maxTokens": 1000
-            },
-            "messages": [
-                {
-                    "role": "system",
-                    "text": system_prompt
-                },
-                {
-                    "role": "user",
-                    "text": user_prompt
-                }
-            ]
-        }
-
-        try:
-            response = self._http_client.post(self.YANDEX_GPT_API_URL, headers=headers, json=payload)
-            response.raise_for_status()
-
-            response_data = response.json()
-            if response_data.get("result") and response_data["result"].get("alternatives"):
-                return response_data["result"]["alternatives"][0]["message"]["text"].strip()
-        except Exception as e:
-            print(f"YandexGPT assistant error: {e}")
-
-        return None
-
+        return self._chat(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": question},
+            ],
+            temperature=0.6,
+            max_tokens=700,
+        )
 
 class SMTPService:
     """
