@@ -97,9 +97,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB', 'shop'),
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', '1234'),
+        'NAME': os.environ.get('POSTGRES_DB'),
+        'USER': os.environ.get('POSTGRES_USER'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
         'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
@@ -201,8 +201,7 @@ SIMPLE_JWT = {
 # Настройки CORS для фронтенда
 
 CORS_ALLOWED_ORIGINS = os.environ.get(
-    'CORS_ALLOWED_ORIGINS',
-    'http://localhost:3000,http://localhost:3001,https://localhost:8443'
+    'CORS_ALLOWED_ORIGINS'
 ).split(',')
 
 CORS_ALLOW_CREDENTIALS = True
@@ -211,16 +210,16 @@ CORS_ALLOW_CREDENTIALS = True
 # Celery Configuration
 # Настройки Celery для фоновых задач.
 # Настройки Celery для фоновых задач
-
-CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
-CELERY_RESULT_BACKEND = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
-CELERY_ACCEPT_CONTENT = ['json']
-CELERY_TASK_SERIALIZER = 'json'
-CELERY_RESULT_SERIALIZER = 'json'
-CELERY_TIMEZONE = TIME_ZONE
-CELERY_TASK_TRACK_STARTED = True
-CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 минут
-
+#
+# CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+# CELERY_RESULT_BACKEND = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+# CELERY_ACCEPT_CONTENT = ['json']
+# CELERY_TASK_SERIALIZER = 'json'
+# CELERY_RESULT_SERIALIZER = 'json'
+# CELERY_TIMEZONE = TIME_ZONE
+# CELERY_TASK_TRACK_STARTED = True
+# CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 минут
+#
 
 # Email Configuration (SMTP)
 # Настройки отправки email через SMTP.
@@ -230,8 +229,8 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.environ.get('SMTP_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('SMTP_PORT', '587'))
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.environ.get('SMTP_USER', 'mwembe13@gmail.com')
-EMAIL_HOST_PASSWORD = os.environ.get('SMTP_PASSWORD', 'rriivsrusfqmjmfn')
+EMAIL_HOST_USER = os.environ.get('SMTP_USER')
+EMAIL_HOST_PASSWORD = os.environ.get('SMTP_PASSWORD')
 DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM', 'noreply@furshop.ru')
 
 
@@ -242,13 +241,13 @@ DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM', 'noreply@furshop.ru')
 # Integration Settings
 # Настройки внешних интеграций
 # GigaChat
-GIGACHAT_AUTHORIZATION_KEY = os.environ.get("GIGACHAT_AUTHORIZATION_KEY","MDE5YmE3ODMtMDE5Yi03MGEyLWI5MGItODM5MjQ3MWY4NjY5OjA1NTIyMDFhLWNhY2YtNDE1Mi1iYjcxLTZlNTMxNzBlNTY0ZQ==")
+GIGACHAT_AUTHORIZATION_KEY = os.environ.get("GIGACHAT_AUTHORIZATION_KEY")
 GIGACHAT_MODEL = os.environ.get("GIGACHAT_MODEL", "GigaChat")
 GIGACHAT_SCOPE = os.environ.get("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
 
-YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID', '0dc2ee05a1e04117aecc188930dccbb0')
-YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET', 'f0786d7b0c5b4d1f905b8e47e457b414')
-YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI', 'http://127.0.0.1:8000/api/auth/yandex/callback/')
+YANDEX_CLIENT_ID = os.environ.get('YANDEX_CLIENT_ID')
+YANDEX_CLIENT_SECRET = os.environ.get('YANDEX_CLIENT_SECRET')
+YANDEX_REDIRECT_URI = os.environ.get('YANDEX_REDIRECT_URI')
 
 
 # Swagger/OpenAPI Settings

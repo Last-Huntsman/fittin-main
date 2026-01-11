@@ -16,6 +16,7 @@
 - Product -> ProductImage (OneToMany): У товара много изображений
 - Product -> ProductView (OneToMany): У товара много просмотров
 """
+import uuid
 
 from django.db import models
 from django.utils.text import slugify
@@ -126,10 +127,25 @@ class Category(models.Model):
     
     def __str__(self):
         return self.name
-    
+
+    from django.utils.text import slugify
+    import uuid
+
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base_slug = slugify(self.name)
+            if not base_slug:
+                base_slug = str(uuid.uuid4())[:8]
+
+            slug = base_slug
+            counter = 1
+
+            while Category.objects.filter(slug=slug).exists():
+                slug = f"{base_slug}-{counter}"
+                counter += 1
+
+            self.slug = slug
+
         super().save(*args, **kwargs)
 
 
@@ -269,10 +285,25 @@ class Product(models.Model):
     
     def __str__(self):
         return self.name
-    
+
+    from django.utils.text import slugify
+    import uuid
+
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base_slug = slugify(self.name)
+            if not base_slug:
+                base_slug = str(uuid.uuid4())[:8]
+
+            slug = base_slug
+            counter = 1
+
+            while Product.objects.filter(slug=slug).exists():
+                slug = f"{base_slug}-{counter}"
+                counter += 1
+
+            self.slug = slug
+
         super().save(*args, **kwargs)
 
 

@@ -76,6 +76,9 @@ class User(AbstractUser):
     # username, email, password, first_name, last_name, is_active, is_staff, is_superuser
     
     # Дополнительные поля
+    email = models.EmailField(unique=True)
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username']
     phone = models.CharField(
         max_length=20,
         blank=True,

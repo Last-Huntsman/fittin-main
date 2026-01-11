@@ -1,0 +1,161 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: fur_shop_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fur_shop_network
+
+  #  redis:
+  #    image: redis:7-alpine
+  #    container_name: fur_shop_redis
+  #    ports:
+  #      - "${REDIS_PORT:-6379}:6379"
+  #    volumes:
+  #      - redis_data:/data
+  #    healthcheck:
+  #      test: ["CMD", "redis-cli", "ping"]
+  #      interval: 10s
+  #      timeout: 5s
+  #      retries: 5
+  #    networks:
+  #      - fur_shop_network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: fur_shop_api
+    command: >
+      sh -c "
+      python manage.py makemigrations --noinput &&
+      python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120
+      "
+      
+    ports:
+      - "8000:8000"
+    environment:
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - REDIS_URL=${REDIS_URL}
+      - SECRET_KEY=${SECRET_KEY}
+      - DEBUG=${DEBUG:-False}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - SMTP_FROM=${SMTP_FROM}
+      - GIGACHAT_AUTHORIZATION_KEY=${GIGACHAT_AUTHORIZATION_KEY}
+      - GIGACHAT_MODEL=${GIGACHAT_MODEL}
+      - GIGACHAT_SCOPE=${GIGACHAT_SCOPE}
+      - YANDEX_CLIENT_ID=${YANDEX_CLIENT_ID}
+      - YANDEX_CLIENT_SECRET=${YANDEX_CLIENT_SECRET}
+      - YANDEX_REDIRECT_URI=${YANDEX_REDIRECT_URI}
+    depends_on:
+      db:
+        condition: service_healthy
+    #      redis:
+    #        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+    networks:
+      - fur_shop_network
+
+#  celery_worker:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
+#      target: production
+#    container_name: fur_shop_celery_worker
+#    command: celery -A config worker --loglevel=info
+#    environment:
+#      - POSTGRES_HOST=db
+#      - POSTGRES_PORT=5432
+#      - POSTGRES_USER=${POSTGRES_USER}
+#      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+#      - POSTGRES_DB=${POSTGRES_DB}
+#      - REDIS_URL=${REDIS_URL}
+#      - SECRET_KEY=${SECRET_KEY}
+#      - DEBUG=${DEBUG:-False}
+#      - SMTP_HOST=${SMTP_HOST}
+#      - SMTP_PORT=${SMTP_PORT}
+#      - SMTP_USER=${SMTP_USER}
+#      - SMTP_PASSWORD=${SMTP_PASSWORD}
+#      - SMTP_FROM=${SMTP_FROM}
+#      - GIGACHAT_AUTHORIZATION_KEY=${GIGACHAT_AUTHORIZATION_KEY}
+#      - GIGACHAT_MODEL=${GIGACHAT_MODEL}
+#      - GIGACHAT_SCOPE=${GIGACHAT_SCOPE}
+#      - YANDEX_CLIENT_ID=${YANDEX_CLIENT_ID}
+#      - YANDEX_CLIENT_SECRET=${YANDEX_CLIENT_SECRET}
+#      - YANDEX_REDIRECT_URI=${YANDEX_REDIRECT_URI}
+#    depends_on:
+#      db:
+#        condition: service_healthy
+#      redis:
+#        condition: service_healthy
+#    env_file:
+#      - .env
+#    volumes:
+#      - ./media:/app/media
+#    networks:
+#      - fur_shop_network
+#
+#  celery_beat:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
+#      target: production
+#    container_name: fur_shop_celery_beat
+#    command: celery -A config beat --loglevel=info
+#    environment:
+#      - POSTGRES_HOST=db
+#      - POSTGRES_PORT=5432
+#      - POSTGRES_USER=${POSTGRES_USER}
+#      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+#      - POSTGRES_DB=${POSTGRES_DB}
+#      - REDIS_URL=${REDIS_URL}
+#      - SECRET_KEY=${SECRET_KEY}
+#      - DEBUG=${DEBUG:-False}
+#    depends_on:
+#      db:
+#        condition: service_healthy
+#      redis:
+#        condition: service_healthy
+#    env_file:
+#      - .env
+#    networks:
+#      - fur_shop_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  fur_shop_network:
+    driver: bridge
+
